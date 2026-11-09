@@ -1,4 +1,4 @@
-module github.com/neuroplastio/engram
+module neuroplast.io/engram
 
 // The minimum a program that imports this needs. engram's own releases are
 // built with the toolchain below, which is what makes them reproducible.

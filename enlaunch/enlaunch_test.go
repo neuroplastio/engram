@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neuroplastio/engram"
-	"github.com/neuroplastio/engram/sshsig"
-	"github.com/neuroplastio/engram/store"
+	"neuroplast.io/engram"
+	"neuroplast.io/engram/sshsig"
+	"neuroplast.io/engram/store"
 )
 
 // The test binary doubles as a launcher (envCfg: Main with this Config, as

@@ -17,10 +17,10 @@ on it:
 
 | | |
 | --- | --- |
-| **the library** — `github.com/neuroplastio/engram` | what a client imports to follow a channel and believe only what a pinned key signed. |
+| **the library** — `neuroplast.io/engram` | what a client imports to follow a channel and believe only what a pinned key signed. |
 | **the publisher** — `cmd/engram` | what a release workflow calls: upload to any S3-compatible bucket, sign, record. |
-| **enboot** — [`github.com/neuroplastio/engram/enboot`](enboot/) | what a program embeds to replace itself without losing what it is running. Its own module. |
-| **enlaunch** — [`github.com/neuroplastio/engram/enlaunch`](enlaunch/) | what a program's thin launcher is built from: a binary a package manager can own, which fetches the program from its channel and hands over to it. Its own module. |
+| **enboot** — [`neuroplast.io/engram/enboot`](enboot/) | what a program embeds to replace itself without losing what it is running. Its own module. |
+| **enlaunch** — [`neuroplast.io/engram/enlaunch`](enlaunch/) | what a program's thin launcher is built from: a binary a package manager can own, which fetches the program from its channel and hands over to it. Its own module. |
 
 **The root and enboot have no dependencies** — their `go.mod` files require
 nothing, and enlaunch requires only the root.

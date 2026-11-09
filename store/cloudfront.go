@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neuroplastio/engram/sigv4"
+	"neuroplast.io/engram/sigv4"
 )
 
 // CloudFront purges paths from a CloudFront distribution in front of a bucket.

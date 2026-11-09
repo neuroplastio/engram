@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neuroplastio/engram/sshsig"
+	"neuroplast.io/engram/sshsig"
 )
 
 // Size limits for the files a client reads. A head is three lines and a

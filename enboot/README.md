@@ -3,7 +3,7 @@
 Lets a program replace itself without losing what it is running.
 
 ```go
-import "github.com/neuroplastio/engram/enboot"
+import "neuroplast.io/engram/enboot"
 
 func main() {
 	b := enboot.Wrap() // the first process becomes enboot and never returns
@@ -58,7 +58,7 @@ It is its own module, with no dependencies, so that embedding it costs a
 program nothing else:
 
 ```
-go get github.com/neuroplastio/engram/enboot
+go get neuroplast.io/engram/enboot
 ```
 
 [`PROTOCOL.md`](PROTOCOL.md) is the whole protocol: eight verbs over one socket

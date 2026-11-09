@@ -19,7 +19,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/neuroplastio/engram/sigv4"
+	"neuroplast.io/engram/sigv4"
 )
 
 // KMS signs with an Ed25519 key held in AWS KMS. It is two API calls —

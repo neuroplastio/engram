@@ -28,8 +28,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neuroplastio/engram"
-	"github.com/neuroplastio/engram/sshsig"
+	"neuroplast.io/engram"
+	"neuroplast.io/engram/sshsig"
 )
 
 // The environment between a launcher and its program.

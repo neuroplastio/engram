@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neuroplastio/engram/sigv4"
+	"neuroplast.io/engram/sigv4"
 )
 
 // S3 is a Store in a bucket of any S3-compatible service: AWS, R2, MinIO, B2.

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neuroplastio/engram/sshsig"
-	"github.com/neuroplastio/engram/store"
+	"neuroplast.io/engram/sshsig"
+	"neuroplast.io/engram/store"
 )
 
 func commit(c byte) string { return strings.Repeat(string(c), 40) }

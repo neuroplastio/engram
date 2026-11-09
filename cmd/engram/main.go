@@ -25,11 +25,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neuroplastio/engram"
-	"github.com/neuroplastio/engram/signer"
-	"github.com/neuroplastio/engram/sigv4"
-	"github.com/neuroplastio/engram/sshsig"
-	"github.com/neuroplastio/engram/store"
+	"neuroplast.io/engram"
+	"neuroplast.io/engram/signer"
+	"neuroplast.io/engram/sigv4"
+	"neuroplast.io/engram/sshsig"
+	"neuroplast.io/engram/store"
 )
 
 // Set at build time: -ldflags "-X main.version=… -X main.commit=…".

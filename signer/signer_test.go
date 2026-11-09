@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neuroplastio/engram/sshsig"
+	"neuroplast.io/engram/sshsig"
 )
 
 // A key made by ssh-keygen, read by us: what it signs must verify against the

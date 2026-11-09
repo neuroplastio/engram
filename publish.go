@@ -10,8 +10,8 @@ import (
 	"path"
 	"time"
 
-	"github.com/neuroplastio/engram/sshsig"
-	"github.com/neuroplastio/engram/store"
+	"neuroplast.io/engram/sshsig"
+	"neuroplast.io/engram/store"
 )
 
 // Namespace is the OpenSSH signature namespace of every engram signature. It

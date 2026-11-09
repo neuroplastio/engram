@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neuroplastio/engram/sigv4"
+	"neuroplast.io/engram/sigv4"
 )
 
 // A copy is a PUT with no body. S3 refuses a PUT whose body arrives chunked

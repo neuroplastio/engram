@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/neuroplastio/engram/enboot"
+	"neuroplast.io/engram/enboot"
 )
 
 // Set at build time: -ldflags "-X main.version=… -X main.commit=…".

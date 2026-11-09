@@ -8,7 +8,7 @@ itself — the complete binary — lives in a home where it can update itself.
 // cmd/acme-launcher: installed as /usr/bin/acme by a package
 package main
 
-import "github.com/neuroplastio/engram/enlaunch"
+import "neuroplast.io/engram/enlaunch"
 
 func main() {
 	enlaunch.Main(enlaunch.Config{
@@ -77,5 +77,5 @@ It is its own module, so that a launcher takes on the engram library and
 nothing else:
 
 ```
-go get github.com/neuroplastio/engram/enlaunch
+go get neuroplast.io/engram/enlaunch
 ```

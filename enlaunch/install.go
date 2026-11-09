@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neuroplastio/engram"
+	"neuroplast.io/engram"
 )
 
 // Install puts a build into the home and points bin at it: the build of
