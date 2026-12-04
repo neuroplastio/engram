@@ -229,6 +229,86 @@ which is why a push to main cannot change what other projects release with.
   run: curl -fsS https://pkg.neuroplast.io/engram/install.sh | sh -s -- engram ./bin
 ```
 
+## Keeping a host on a channel
+
+`engram follow` is a service that watches a channel and keeps one program on
+it: it installs each newer signed build, restarts the program, checks that it
+came up, and goes back to the build before when it did not. Linux with systemd;
+elsewhere give it a `restart` and a `health` command. A config per program:
+
+```ini
+# acme.conf: its name is the instance's, engram-follow@acme
+url = https://pkg.example.org
+project = acme
+channel = dev
+signer = release@example.org namespaces="engram" ssh-ed25519 AAAA…
+unit = acme.service
+listen = tcp:443 udp:443
+require = /etc/acme/secret
+```
+
+```sh
+engram follow install acme.conf     # as root: config, unit, enable, start
+journalctl -u engram-follow@acme    # one line per decision
+```
+
+The program's unit runs the build in the follower's home:
+`ExecStart=/var/lib/engram/acme/bin/acme`.
+
+| key | default | |
+| --- | --- | --- |
+| `url`, `project`, `channel` | required | the channel |
+| `signer` | required, repeatable | an allowed_signers line: the pinned key |
+| `artifact` | the project | the artifact, and the file name in `bin/` (a `.tar.gz` is unpacked) |
+| `home` | `/var/lib/engram/<name>` | `builds/<commit>/`, the `bin` link, `state` |
+| `unit` | | the unit to restart; it must be `active` to count as up |
+| `restart` | `systemctl restart <unit>` | a shell command instead |
+| `listen` | | `tcp:PORT`, `udp:PORT`: sockets the unit's main process must hold |
+| `health` | | a shell command that succeeds when the program is up (`$MAINPID` is set) |
+| `health_timeout`, `settle` | `30s`, `5s` | how long it has to come up, and then to stay up as the same process |
+| `interval`, `jitter` | `5m`, `1m` | how often the head is asked (with `If-None-Match`) |
+| `delay` | `0` | install a build only this long after this host first saw it |
+| `require` | | repeatable: nothing is installed until the path exists |
+| `pause` | `<home>/pause` | nothing is installed while it exists |
+| `token_file` | | a private channel's token |
+| `self` | `false` | this config follows engram itself |
+
+An unknown key is an error.
+
+- **Restarting.** The follower asks and waits, however long that takes:
+  draining is the program's job (`KillSignal=`) and the limit the service
+  manager's (`TimeoutStopSec=`). The health window starts when the restart
+  returns. A follower stopped in the middle finishes the job when it starts
+  again.
+- **A build that does not come up** is refused, never tried again, and the one
+  before it is put back. `engram follow allow <config> <commit>` takes it off
+  the list.
+- **By hand.** `touch <home>/pause` holds. `engram follow rollback <config>`
+  refuses the installed build and goes back one. `once` looks now; `check`
+  verifies the config and the channel and changes nothing.
+- **Several sites.** Give one no `delay` and the others some: a build scrapped
+  while they wait is never installed on them.
+
+### engram following itself
+
+```ini
+# engram.conf
+url = https://pkg.neuroplast.io
+project = engram
+channel = stable
+signer = release@neuroplast.io namespaces="engram" ssh-ed25519 AAAA…
+self = true
+```
+
+`engram follow install engram.conf` fetches engram into its home and points
+every follower's unit there. A newer build must first pass its own
+`engram follow check` on every config in `/etc/engram/follow`, or it is
+refused and nothing changes. Then `bin` moves, and each follower, between two
+looks at its channel, exits and is started again on the new binary. A build
+that passes the check and fails later is not rolled back by itself:
+`/var/lib/engram/engram/builds/<previous>/engram follow rollback
+/etc/engram/follow/engram.conf`. So follow `stable`.
+
 ## Private channels
 
 A channel can be served only to whoever holds a token: builds that are not out

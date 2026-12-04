@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -451,5 +452,26 @@ func TestLatestMirrorsTheNewestBuild(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "acme/dev/latest")); !os.IsNotExist(err) {
 		t.Errorf("latest/ still there with nothing live: %v", err)
+	}
+}
+
+func TestHeadIfChanged(t *testing.T) {
+	head := "engram version=1 kind=head\nchannel project=acme name=dev seq=0 updated=2026-10-21T09:10:55Z\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", `"one"`)
+		if r.Header.Get("If-None-Match") == `"one"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		io.WriteString(w, head)
+	}))
+	defer srv.Close()
+	c := &Client{Base: srv.URL, Project: "acme", Channel: "dev"}
+	h, tag, err := c.HeadIfChanged(context.Background(), "")
+	if err != nil || h == nil || tag != `"one"` {
+		t.Fatal(h, tag, err)
+	}
+	if h, tag, err = c.HeadIfChanged(context.Background(), tag); err != nil || h != nil || tag != `"one"` {
+		t.Fatal(h, tag, err)
 	}
 }

@@ -48,8 +48,7 @@ func (c *Client) url(elem ...string) string {
 	return strings.TrimRight(c.Base, "/") + "/" + c.Project + "/" + c.Channel + "/" + strings.Join(elem, "/")
 }
 
-// do sends one request; byteRange, if set, is a Range header value.
-func (c *Client) do(ctx context.Context, method, url, byteRange string) (*http.Response, error) {
+func (c *Client) request(ctx context.Context, method, url string) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
 		return nil, err
@@ -57,14 +56,27 @@ func (c *Client) do(ctx context.Context, method, url, byteRange string) (*http.R
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	if byteRange != "" {
-		req.Header.Set("Range", byteRange)
-	}
+	return req, nil
+}
+
+func (c *Client) send(req *http.Request) (*http.Response, error) {
 	hc := c.HTTP
 	if hc == nil {
 		hc = http.DefaultClient
 	}
 	return hc.Do(req)
+}
+
+// do sends one request; byteRange, if set, is a Range header value.
+func (c *Client) do(ctx context.Context, method, url, byteRange string) (*http.Response, error) {
+	req, err := c.request(ctx, method, url)
+	if err != nil {
+		return nil, err
+	}
+	if byteRange != "" {
+		req.Header.Set("Range", byteRange)
+	}
+	return c.send(req)
 }
 
 // statusErr is the error a response's status stands for, nil when it is the
@@ -112,6 +124,43 @@ func (c *Client) Head(ctx context.Context) (*Head, error) {
 		return nil, err
 	}
 	return ParseHead(data)
+}
+
+// HeadIfChanged is Head for a poller: given the tag it returned last time, it
+// answers a nil head when the server says the head has not changed. The tag is
+// the server's ETag, empty from a server that sends none.
+func (c *Client) HeadIfChanged(ctx context.Context, tag string) (*Head, string, error) {
+	url := c.url("head")
+	req, err := c.request(ctx, http.MethodGet, url)
+	if err != nil {
+		return nil, "", err
+	}
+	if tag != "" {
+		req.Header.Set("If-None-Match", tag)
+	}
+	resp, err := c.send(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	if tag != "" && resp.StatusCode == http.StatusNotModified {
+		return nil, tag, nil
+	}
+	if err := c.statusErr(resp, http.MethodGet, url, http.StatusOK); err != nil {
+		return nil, "", err
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxHead+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > maxHead {
+		return nil, "", fmt.Errorf("engram: %s is larger than %d bytes", url, maxHead)
+	}
+	h, err := ParseHead(data)
+	if err != nil {
+		return nil, "", err
+	}
+	return h, resp.Header.Get("ETag"), nil
 }
 
 // Manifest fetches and verifies the manifest of a commit: signed by a pinned

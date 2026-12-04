@@ -4,6 +4,7 @@
 //	                --commit <40 hex> --version V --time <RFC 3339> \
 //	                acme/linux/amd64=dist/acme_linux_amd64.tar.gz ...
 //	engram scrap    --bucket B --project acme --channel dev --commit <40 hex> --reason broken
+//	engram follow   run|once|check|install|rollback <config>, allow <config> <commit>
 //	engram pubkey   --kms alias/K [--identity release@example.org]
 //	engram verify   --url https://pkg.example.org --project acme --channel dev \
 //	                --signers allowed_signers [--commit <40 hex>] [--fetch | --local dist]
@@ -44,7 +45,7 @@ func main() {
 		return
 	}
 	run, ok := map[string]func(context.Context, []string) error{
-		"publish": publish, "scrap": scrap, "pubkey": pubkey, "verify": verify,
+		"follow": followCmd, "publish": publish, "scrap": scrap, "pubkey": pubkey, "verify": verify,
 	}[os.Args[1]]
 	if !ok {
 		usage()
@@ -56,7 +57,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: engram publish|scrap|pubkey|verify|version [flags]   (-h on any of them)")
+	fmt.Fprintln(os.Stderr, "usage: engram publish|scrap|pubkey|verify|follow|version [flags]   (-h on any of them)")
 	os.Exit(2)
 }
 

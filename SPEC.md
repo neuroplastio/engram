@@ -145,6 +145,18 @@ them to the user and looks for a newer signed build, and never does more.
 Rotation is a list. A client pins every key it accepts; a release adds the next
 key before the old one retires.
 
+## A client that installs by itself
+
+A client that installs with nobody watching (`engram follow` is one):
+
+- takes only a build whose manifest's `seq` is higher than the highest it has
+  installed. The head's `seq` is never compared with it;
+- remembers a build that did not come up, or that a person rolled back, and
+  does not install it again on its own;
+- changes nothing on a `scrap` or an `expire` beyond what any newer signed
+  build would;
+- may poll `head` with `If-None-Match`.
+
 ## Publishing
 
 In this order, so that everything a client could be pointed at exists before
