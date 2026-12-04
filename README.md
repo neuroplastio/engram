@@ -279,7 +279,7 @@ An unknown key is an error.
   draining is the program's job (`KillSignal=`) and the limit the service
   manager's (`TimeoutStopSec=`). The health window starts when the restart
   returns. A follower stopped in the middle finishes the job when it starts
-  again.
+  again, without a second restart if the unit already runs the new build.
 - **A build that does not come up** is refused, never tried again, and the one
   before it is put back. `engram follow allow <config> <commit>` takes it off
   the list.

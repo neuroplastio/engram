@@ -350,7 +350,9 @@ func (f *Follower) apply(ctx context.Context, s *state) error {
 	}
 	var failed error
 	if !c.Self {
-		if err := c.restart(ctx); err != nil {
+		if c.running(ctx, next.Commit) {
+			f.log("not restarting: %s already runs seq %d", c.Unit, next.Seq)
+		} else if err := c.restart(ctx); err != nil {
 			f.log("restart: %v", err) // the health check decides
 		}
 		failed = c.up(ctx)

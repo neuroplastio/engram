@@ -37,22 +37,50 @@ func (c *Config) restart(ctx context.Context) error {
 	return nil
 }
 
+// unit is the unit's state and main process.
+func (c *Config) unit(ctx context.Context) (active string, pid int, err error) {
+	out, err := exec.CommandContext(ctx, "systemctl", "show", "-p", "ActiveState", "-p", "MainPID", c.Unit).Output()
+	if err != nil {
+		return "", 0, fmt.Errorf("systemctl show %s: %w", c.Unit, err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		switch k, v, _ := strings.Cut(line, "="); k {
+		case "ActiveState":
+			active = v
+		case "MainPID":
+			pid, _ = strconv.Atoi(v)
+		}
+	}
+	return active, pid, nil
+}
+
+// running reports that the unit's main process already runs a build, so that
+// switching to it needs no restart: after a reboot, or after a restart that
+// went through without this service to see it. A unit on its way down does not
+// count, and anything unsure is a no.
+func (c *Config) running(ctx context.Context, commit string) bool {
+	if c.Unit == "" {
+		return false
+	}
+	active, pid, err := c.unit(ctx)
+	if err != nil || pid <= 0 || (active != "active" && active != "activating") {
+		return false
+	}
+	exe, err := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
+	if err != nil {
+		return false
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Join(c.Home, "builds", commit))
+	return err == nil && strings.HasPrefix(exe, dir+string(filepath.Separator))
+}
+
 // probe checks once that the program is up, and says which process it is when
 // that is known.
 func (c *Config) probe(ctx context.Context) (pid int, err error) {
 	if c.Unit != "" {
-		out, err := exec.CommandContext(ctx, "systemctl", "show", "-p", "ActiveState", "-p", "MainPID", c.Unit).Output()
-		if err != nil {
-			return 0, fmt.Errorf("systemctl show %s: %w", c.Unit, err)
-		}
-		active := ""
-		for _, line := range strings.Split(string(out), "\n") {
-			switch k, v, _ := strings.Cut(line, "="); k {
-			case "ActiveState":
-				active = v
-			case "MainPID":
-				pid, _ = strconv.Atoi(v)
-			}
+		var active string
+		if active, pid, err = c.unit(ctx); err != nil {
+			return 0, err
 		}
 		if active != "active" {
 			return 0, fmt.Errorf("%s is %s", c.Unit, active)

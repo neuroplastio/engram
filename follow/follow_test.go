@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -243,5 +244,43 @@ func TestHolds(t *testing.T) {
 	tcp.Close()
 	if holds("/proc", os.Getpid(), want) == nil {
 		t.Fatal("a closed socket is not held")
+	}
+}
+
+// A unit that already runs the build being switched to is not restarted.
+func TestRunning(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc")
+	}
+	home, bin := t.TempDir(), t.TempDir()
+	build := filepath.Join(home, "builds", "abc")
+	must(t, os.MkdirAll(build, 0o755))
+	sleeper, err := os.ReadFile("/bin/sleep")
+	must(t, err)
+	must(t, os.WriteFile(filepath.Join(build, "sleep"), sleeper, 0o755))
+	// Started through a link, as a unit starts <home>/bin/<name>.
+	must(t, os.Symlink(filepath.Join("builds", "abc"), filepath.Join(home, "bin")))
+	cmd := exec.Command(filepath.Join(home, "bin", "sleep"), "30")
+	must(t, cmd.Start())
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	c := &Config{Home: home, Unit: "acme.service"}
+	for _, tc := range []struct {
+		active, commit string
+		pid            int
+		want           bool
+	}{
+		{"active", "abc", cmd.Process.Pid, true},
+		{"deactivating", "abc", cmd.Process.Pid, false},
+		{"active", "other", cmd.Process.Pid, false},
+		{"active", "abc", os.Getpid(), false},
+		{"inactive", "abc", 0, false},
+	} {
+		fake := fmt.Sprintf("#!/bin/sh\necho ActiveState=%s\necho MainPID=%d\n", tc.active, tc.pid)
+		must(t, os.WriteFile(filepath.Join(bin, "systemctl"), []byte(fake), 0o755))
+		if got := c.running(context.Background(), tc.commit); got != tc.want {
+			t.Errorf("%+v: got %v", tc, got)
+		}
 	}
 }
