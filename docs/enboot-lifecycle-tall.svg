@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 442" width="320" height="442" role="img" aria-labelledby="engram-enbt-title">
+<title id="engram-enbt-title">enboot update sequence: deposit descriptors with resident, replace build 1 with build 2 via execve, retrieve duplicates, and either promote on ready or roll back on early exit.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.accent { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.alt-box { fill: #16161d; fill-opacity: .015; stroke: #16161d; stroke-opacity: .3; }
+.lifeline { fill: none; stroke: #16161d; stroke-opacity: .28; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .72; }
+.arrow-head { fill: #16161d; fill-opacity: .78; }
+.accent-arrow { fill: none; stroke: #5b4bd6; }
+.accent-head { fill: #5b4bd6; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .alt-box { fill: #d7d7e0; fill-opacity: .02; stroke: #d7d7e0; stroke-opacity: .32; }
+  .lifeline { stroke: #d7d7e0; stroke-opacity: .28; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .75; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .8; }
+  .accent-arrow { stroke: #9d90ff; }
+  .accent-head { fill: #9d90ff; }
+}
+</style>
+<defs>
+<marker id="ebt-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="ebt-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<line x1="54" y1="44" x2="54" y2="430" class="lifeline" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="162" y1="44" x2="162" y2="430" class="lifeline" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="268" y1="44" x2="268" y2="430" class="lifeline" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="8" y="10" width="92" height="34" rx="6" class="box" stroke-width="1.4"/>
+<rect x="118" y="10" width="88" height="34" rx="6" class="box" stroke-width="1.4"/>
+<rect x="224" y="10" width="88" height="34" rx="6" class="box" stroke-width="1.4"/>
+<g text-anchor="middle" font-size="11.5" font-weight="600" class="fg">
+<text x="54" y="31">enboot</text>
+<text x="162" y="31">build 1</text>
+<text x="268" y="31">build 2</text>
+</g>
+<line x1="54" y1="74" x2="158" y2="74" class="arrow" stroke-width="1.5" marker-end="url(#ebt-head)"/>
+<text x="108" y="67" text-anchor="middle" font-size="10.5" class="fg">start (fd 3)</text>
+<line x1="162" y1="108" x2="58" y2="108" class="arrow" stroke-width="1.5" marker-end="url(#ebt-head)"/>
+<text x="108" y="101" text-anchor="middle" font-size="10.5" class="fg">hello, put ...</text>
+<line x1="162" y1="142" x2="58" y2="142" class="arrow" stroke-width="1.5" marker-end="url(#ebt-head)"/>
+<text x="108" y="135" text-anchor="middle" font-size="10.5" class="fg">ready build-1</text>
+<line x1="162" y1="184" x2="264" y2="184" class="accent-arrow" stroke-width="2" marker-end="url(#ebt-acc)"/>
+<text x="215" y="177" text-anchor="middle" font-size="10.5" font-weight="600" class="accent">execve (same PID)</text>
+<line x1="268" y1="220" x2="58" y2="220" class="arrow" stroke-width="1.5" marker-end="url(#ebt-head)"/>
+<text x="162" y="213" text-anchor="middle" font-size="10.5" class="fg">hello, get pty/sockets</text>
+<line x1="54" y1="252" x2="264" y2="252" class="accent-arrow" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ebt-acc)"/>
+<text x="162" y="245" text-anchor="middle" font-size="10.5" class="accent">SCM_RIGHTS duplicates</text>
+<rect x="8" y="270" width="304" height="154" rx="7" class="alt-box" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="18" y="287" font-size="10.5" font-weight="600" class="accent">if build 2 comes up</text>
+<line x1="268" y1="312" x2="58" y2="312" class="accent-arrow" stroke-width="1.8" marker-end="url(#ebt-acc)"/>
+<text x="162" y="305" text-anchor="middle" font-size="10.5" font-weight="600" class="accent">ready build-2 (new target)</text>
+<line x1="8" y1="330" x2="312" y2="330" class="lifeline" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="18" y="347" font-size="10.5" font-weight="600" class="muted">else: dies before ready</text>
+<line x1="54" y1="374" x2="158" y2="374" class="arrow" stroke-width="1.5" marker-end="url(#ebt-head)"/>
+<text x="114" y="367" text-anchor="middle" font-size="10.5" class="fg">restart build-1</text>
+<line x1="162" y1="406" x2="58" y2="406" class="arrow" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#ebt-head)"/>
+<text x="114" y="399" text-anchor="middle" font-size="10" class="muted">hello, get (intact)</text>
+</svg>

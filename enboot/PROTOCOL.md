@@ -1,100 +1,79 @@
-# The enboot protocol — version 1
+---
+group: Reference
+order: 20
+nav: enboot protocol
+description: Normative version 1 wire protocol between the resident enboot parent process and its tenant process over an AF_UNIX socket pair
+path: enboot-protocol
+---
 
-**enboot** is a small resident process that keeps open file descriptors
-alive on behalf of a **tenant** process that wants to replace its own program
-image without closing them. enboot knows nothing about what the
-descriptors are for.
+# enboot protocol (version 1)
 
-This page is the whole protocol. Its vocabulary is: *enboot, tenant, name,
-descriptor, path, pid, status*. Any other noun appearing here is a defect.
+`enboot` is a minimal resident parent process that keeps open file descriptors alive while a tenant child process replaces its own executable image via `execve`. `enboot` inspects nothing inside the descriptors it retains.
 
-## Transport
+The protocol vocabulary is strictly limited to seven concepts: `enboot`, `tenant`, `name`, `descriptor`, `path`, `pid`, and `status`.
 
-enboot starts the tenant. Before it does, it creates one `AF_UNIX`
-`SOCK_STREAM` socket pair; the tenant inherits one end as descriptor **3** and
-finds `ENBOOT_FD=3` in its environment. There is no listening socket, no path on
-disk, and no second tenant.
+## Transport and framing
 
-The conversation is **strict lockstep**: the tenant writes one request line,
-then reads one reply line, and never has two requests outstanding. A message
-carries **at most one descriptor**, as `SCM_RIGHTS` ancillary data on the
-message's bytes. Lockstep is what makes stream sockets safe for this — two
-messages are never in flight to be coalesced — and it is why there is no
-framing beyond the newline.
+Before starting the tenant, `enboot` creates one `AF_UNIX` `SOCK_STREAM` socket pair. Both ends are marked close-on-exec in the parent; the tenant inherits one end as file descriptor `3` and receives `ENBOOT_FD=3` in its environment. There is no listening socket, no filesystem path, and at most one active tenant.
 
-```
-request  = verb [ SP argument ] LF
-reply    = "ok" [ SP argument ] LF  |  "no" SP reason LF
-name     = 1..64 bytes of [A-Za-z0-9._-]
-path     = any bytes except LF and NUL; absolute
+Communication is strictly lockstep: the tenant writes one request line, reads one reply line, and never has more than one request in flight. A message attaches at most one file descriptor as `SCM_RIGHTS` ancillary data on the message's bytes. Lockstep prevents message coalescing on the stream socket, so newline termination is the only framing required.
+
+```abnf
+request = verb [ SP argument ] LF
+reply   = "ok" [ SP argument ] LF / "no" SP reason LF
+name    = 1*64( ALPHA / DIGIT / "." / "_" / "-" )
+path    = 1*( %x01-09 / %x0B-FF ) ; absolute path, no LF or NUL
 ```
 
-A line is at most 65,536 bytes. An unknown verb is answered `no verb` and the
-conversation continues; that is the forward-compatibility rule.
+Maximum line length is 65,536 bytes. An unrecognized verb receives `no verb` and leaves the connection open for forward compatibility.
 
-A tenant runs other programs, and none of them is a tenant. So the first thing
-an image does with the descriptor is mark it close-on-exec, and the first thing
-it does with the two variables is remove them from its environment; it puts
-both back for one `execve` only — its own, into its next image.
+Immediately on startup, a tenant must mark its inherited socket close-on-exec and unset `ENBOOT_FD` and `ENBOOT_ROLLBACK` from its environment so spawned child processes never inherit the resident connection. Before calling `execve` into its next image, the tenant clears close-on-exec on the socket and re-adds `ENBOOT_FD=<fd>` to the exec environment.
 
 ## Verbs
 
-| verb | carries | reply | meaning |
+| Verb | Ancillary FD | Reply | Semantics |
 | --- | --- | --- | --- |
-| `hello <n>` | — | `ok <m>` | The tenant speaks versions up to *n*. enboot answers *m* = min(*n*, its own highest); both use *m* from here. **Must be the first request of every program image** — it also tells enboot "a new image is now running and has not yet said `ready`". |
-| `put <name>` | one descriptor | `ok` | Hold a duplicate of this descriptor under *name*. Replaces (and closes) any previous holder of the name. |
-| `get <name>` | — | `ok` + one descriptor, or `no absent` | Send a duplicate of the held descriptor. **enboot keeps its own.** A tenant that dies one instruction after `get` has lost nothing. |
-| `list` | — | `ok <name> <name> …` | Every held name, space-separated, unordered. |
-| `drop <name>` | — | `ok` or `no absent` | Close enboot's copy. |
-| `ready <path>` | — | `ok` | "The image at *path* is up and has everything it needs." *path* becomes the **rollback target**. |
-| `next <path>` | — | `ok` | "When I exit, do not exit with me: run *path* in my place." One-shot. |
-| `reaped` | — | `ok <pid>:<status> …` | Exit statuses of processes enboot inherited and reaped since the last call (see *Orphans*). `<status>` is the raw `wait(2)` status word in decimal. Platforms without re-parenting answer `ok` with nothing, always. |
+| `hello <n>` | none | `ok <m>` | Negotiates protocol version `m = min(n, resident_max)`. Must be the first request of every program image; resets the tenant's ready state to false |
+| `put <name>` | 1 FD | `ok` or `no usage` | Retains a duplicate of the attached descriptor under `<name>`, closing any prior descriptor with the same name |
+| `get <name>` | none | `ok` + 1 FD, or `no absent` | Sends a duplicate of the retained descriptor while keeping the resident's own copy open |
+| `list` | none | `ok [name ...]` | Returns all retained descriptor names, space-separated (sorted in the reference implementation) |
+| `drop <name>` | none | `ok` or `no absent` | Closes and removes the resident's copy for `<name>` |
+| `ready <path>` | none | `ok` | Marks the running image healthy and sets `<path>` as the rollback target (clearing any active rollback flag) |
+| `next <path>` | none | `ok` | One-shot directive: when the tenant exits, start `<path>` instead of exiting |
+| `reaped` | none | `ok [pid:status ...]` | Returns and drains `pid:waitstatus` pairs for orphaned descendants reaped by `enboot` (decimal raw `wait(2)` status); always empty `ok` on platforms without sub-reaping |
 
-## What enboot does when the tenant exits
+Any unexpected file descriptor attached to a verb other than `put` is closed immediately by the resident.
 
-enboot is the tenant's parent and learns of its exit from `wait(2)` — never
-from the socket. Then, in order:
+## Tenant exit and rollback rules
 
-1. If `next <path>` was set: start *path* as the new tenant. Clear `next`.
-2. Else, if the image that exited **never said `ready`** and a rollback target
-   exists and enboot has not just rolled back: start the rollback target,
-   with `ENBOOT_ROLLBACK=1` added to its environment.
-3. Else: close everything and exit with the tenant's status.
+`enboot` is the tenant's parent and detects tenant exit solely via `wait(2)`, never from socket EOF. When the tenant exits, `enboot` evaluates three rules in order:
 
-Every tenant is started with the argument list and environment enboot itself
-was started with, a **fresh** socket pair on descriptor 3, and enboot's
-standard streams. Held descriptors are **not** inherited; the tenant asks for
-them.
+1. If `next <path>` was set: clear `next` and start `<path>` as the new tenant.
+2. Otherwise, if the exiting image never sent `ready`, a rollback target exists, and `enboot` has not already rolled back once since the last `ready`: set the rolled-back flag and start the rollback target with `ENBOOT_ROLLBACK=1` in its environment.
+3. Otherwise: close all retained descriptors and exit with the tenant's exit status (or `128 + signal` if terminated by a signal).
 
-A tenant may also replace its image with `execve(2)` directly, keeping its pid.
-enboot cannot see that and does not need to: the new image's `hello` clears
-"ready", and rule 2 covers it if it dies.
+Every process started by `enboot` receives the tenant's original argument list (with `<path>` as `argv[0]`) and the environment `enboot` itself was started with (minus any inherited `ENBOOT_FD` or `ENBOOT_ROLLBACK`), a fresh socket pair on descriptor `3`, and `enboot`'s standard streams (`0`, `1`, `2`). Retained descriptors are never inherited across `fork`/`exec`; the tenant requests them explicitly with `get`.
 
-## Orphans
+A tenant may replace its own image directly via `execve(2)`, preserving its PID and child processes. The new image's `hello` clears the ready state, so rule 2 triggers rollback automatically if the new image crashes before sending `ready`.
 
-Where the platform offers it (Linux: `PR_SET_CHILD_SUBREAPER`), enboot
-declares itself a sub-reaper. Processes orphaned by a tenant's exit become the
-enboot's children; it reaps them and reports each through `reaped`. Where the
-platform does not, orphans go to the system's init and their statuses are gone;
-`reaped` is always empty there.
+## Orphan sub-reaping
 
-## What is deliberately absent
+On platforms that support sub-reaping (Linux `PR_SET_CHILD_SUBREAPER`), `enboot` registers as a sub-reaper at startup. Descendants orphaned by a tenant exit are reparented to `enboot`, which reaps them in its `wait` loop and queues their `pid:status` entries for the next `reaped` request. On platforms without sub-reaping, orphans reparent to system init and `reaped` always returns `ok`.
 
-- **No data path.** enboot never reads from or writes to a held descriptor.
-- **No spawning.** enboot starts exactly one kind of process: the tenant.
-- **No state on disk.** A checkpoint is the tenant's business; if it wants the
-  enboot to carry one, it `put`s a descriptor of an unlinked file.
-- **No download, no verification, no version policy.** *path* is given, not
-  chosen.
-- **No push.** enboot never speaks first.
+## Deliberate omissions
 
-## The complete list of reasons this binary could ever need to change
+- No data path: `enboot` never reads from or writes to retained descriptors.
+- No auxiliary process spawning: `enboot` starts only the tenant process.
+- No disk state: checkpoints belong to the tenant (a tenant that wants `enboot` to retain a checkpoint deposits an open descriptor to an unlinked file).
+- No download, signature verification, or version policy: paths are supplied by the tenant.
+- No server-initiated messages: `enboot` only replies to tenant requests.
 
-1. A defect in enboot itself.
-2. A platform changes or removes `SCM_RIGHTS`, `socketpair`, `execve`, or
-   `wait` semantics. (These are 4.2BSD, 1983.)
-3. A new platform needs a different orphan mechanism.
-4. The rollback *policy* (rule 2) turns out to be wrong — this is the only
-   judgement enboot makes, and therefore the most likely entry on this list.
-5. A tenant needs a ninth verb. `hello` negotiates it; an old enboot answers
-   `no verb` and the tenant must cope. **This is the "compatibility gap".**
+## Allowed reasons to change the resident
+
+The resident is designed to remain unchanged indefinitely. Changes are restricted to five causes:
+
+1. Fixing a bug in `enboot` itself.
+2. Adapting to an OS change in `SCM_RIGHTS`, `socketpair`, `execve`, or `wait` semantics.
+3. Supporting orphan sub-reaping on a new platform.
+4. Revising rollback policy (rule 2), the only policy decision the resident makes.
+5. Adding a new protocol verb negotiated via `hello` (older residents reply `no verb` and tenants must degrade cleanly across that compatibility gap).

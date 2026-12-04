@@ -1,81 +1,90 @@
+---
+group: Guides
+order: 40
+nav: Package launchers (enlaunch)
+description: Ship a thin package-manager launcher that fetches, verifies, and execs self-updating builds from a user home directory
+path: enlaunch
+---
+
 # enlaunch
 
-What a program's launcher is built from: a thin binary, with the program's
-channel and key compiled in, that a package manager can own while the program
-itself — the complete binary — lives in a home where it can update itself.
+Build a thin launcher binary with a program's release channel and pinned signing keys compiled in. A system package manager (Homebrew, AUR, apt) owns the launcher at `/usr/bin/<program>`, while the full executable is stored in a user-writable home directory where the program can update itself.
+
+```sh
+go get neuroplast.io/engram/enlaunch
+```
+
+`neuroplast.io/engram/enlaunch` is a standalone Go module that requires only `neuroplast.io/engram`.
+
+## Directory layout
+
+```text
+/usr/bin/acme              thin launcher owned by the system package
+~/.local/acme/
+  builds/<commit>/         verified artifacts for one build
+  bin -> builds/<commit>   symlink to the active build
+```
+
+## Launcher and self-update integration
+
+A launcher program calls `enlaunch.Main` with the pinned channel configuration:
 
 ```go
-// cmd/acme-launcher: installed as /usr/bin/acme by a package
+// cmd/acme-launcher: installed as /usr/bin/acme by a system package
 package main
 
 import "neuroplast.io/engram/enlaunch"
 
 func main() {
 	enlaunch.Main(enlaunch.Config{
-		Base:    "https://pkg.example.com",
+		Base:    "https://pkg.example.org",
 		Project: "acme",
-		Channel: "dev",
-		Signers: signers, // allowed_signers lines, pinned in the binary
+		Channel: "stable",
+		Signers: signers, // allowed_signers lines pinned in the binary
 	})
 }
 ```
 
-```
-~/.local/acme/
-  builds/<commit>/   one build: its artifacts by name
-  bin                a symlink to builds/<commit>: the build to run
-```
+When `~/.local/<project>/bin` already exists, the launcher executes the target binary immediately via `execve` on Unix (preserving PID, arguments, and controlling terminal; on non-Unix platforms it runs the target as a child process) without network requests or version checks. When no build exists in the home or seed directory, it fetches the channel's newest build, verifies the manifest signature against `Signers` and every artifact's size and SHA-256, updates the `bin` symlink atomically, and executes it.
 
-**The launcher bootstraps, then gets out of the way.** When `bin` is there it
-hands over at once — `execve`: same pid, same arguments, same terminal — and
-never compares, checks or updates anything. When there is no build yet it
-fetches the channel's newest, checks the manifest against the pinned keys and
-every artifact against the manifest, links it, and hands over.
-
-**Updating is the program's.** The launcher sets `ENLAUNCH_HOME` on the
-program it starts; the program's update command reads it with
-`enlaunch.Launched()` and calls `enlaunch.Install(ctx, cfg, commit)`, which
-installs that build into the home and moves `bin`. The next launch runs it.
-Which build to install — the newest, never an older one unless asked — is the
-program's call. The home keeps `bin`'s build and the one before it.
+Updates remain under the program's control. The launcher exports `ENLAUNCH_HOME` to the started program (and `enlaunch` removes it from the environment at init so child processes do not inherit it). The program's update command checks `enlaunch.Launched()` and calls `enlaunch.Install`:
 
 ```go
 if home, ok := enlaunch.Launched(); ok {
 	cfg.Home = home
-	_, err = enlaunch.Install(ctx, cfg, m.Build.Commit) // the build the program chose
+	_, err = enlaunch.Install(ctx, cfg, m.Build.Commit)
 } else {
-	// not started by a launcher: the program updates the way it always did
+	// Not started via a launcher: update the executable directly
 }
 ```
 
-**A launcher is opt-in.** A program that never ships one is a complete binary
-that works as before; nothing of enlaunch runs at its start.
+`enlaunch.Install` fetches the specified commit (or the channel's newest when `commit` is empty), verifies signatures and hashes, writes each raw executable artifact directly with mode `0755` (it does not unpack `.tar.gz` archives), updates `bin` atomically, and retains the active build plus the previously linked build while pruning older directories. Programs that do not ship a launcher are unaffected by `enlaunch`.
 
-## Packages
+## Preloading builds in packages
 
-A package installs the launcher as the program's name. It can also carry a
-build, so the first launch needs no network:
+System packages can bundle an initial verified build in a read-only seed directory (`/usr/lib/<project>` by default) so the first launch works offline:
 
 ```sh
-# in a PKGBUILD's package(): fetch the newest build into a seed, and nothing else
+# Inside a package build step (for example PKGBUILD package()):
 ENLAUNCH_PRELOAD="$pkgdir/usr/lib/acme" ./acme-launcher
 ```
 
-The launcher runs the seed's build (`/usr/lib/<project>` by default) while the
-user's home has none, still with `ENLAUNCH_HOME` set to the home, so the
-program's first update starts it. After that, the home's build is what runs.
+When the user's home has no installed build yet, the launcher runs the seed build while still setting `ENLAUNCH_HOME` to `~/.local/<project>`. After the program installs its first update into `ENLAUNCH_HOME`, subsequent launches run from the user's home.
 
-## The environment
+## Environment variables
 
-| | |
-| --- | --- |
-| `ENLAUNCH_HOME` | set by the launcher on the program: the home to install into |
-| `ENLAUNCH_FETCH=1` | fetch the channel's newest into the home before handing over, whatever is installed — the way back from a broken build |
-| `ENLAUNCH_PRELOAD=<dir>` | fetch the newest into `<dir>`, laid out as a home, and exit |
+| Variable | Set by | Behavior |
+| --- | --- | --- |
+| `ENLAUNCH_HOME` | Launcher | Target home directory passed to the started program (`enlaunch.Launched()`) |
+| `ENLAUNCH_FETCH` | User | When set to any non-empty value, force fetching the channel's newest build into the home before executing, overriding any broken installed build |
+| `ENLAUNCH_PRELOAD=<dir>` | Packager | Fetch the newest verified build into `<dir>` using the home layout and exit without executing the program |
 
-It is its own module, so that a launcher takes on the engram library and
-nothing else:
+## `Config` fields
 
-```
-go get neuroplast.io/engram/enlaunch
-```
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `Base`, `Project`, `Channel` | required | Channel URL `<Base>/<Project>/<Channel>` |
+| `Signers` | required | OpenSSH `allowed_signers` lines pinned in the binary |
+| `Names` | `[]string{Project}` | Raw executable artifact names to download and install (archives are not unpacked); the first name is executed |
+| `Home` | `~/.local/<Project>` | User-writable build directory |
+| `Seed` | `/usr/lib/<Project>` | Read-only preloaded build directory checked when `Home` has no build |

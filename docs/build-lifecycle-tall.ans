@@ -1,0 +1,16 @@
+                 [1;35m●[0m
+                 [1;35m│[0m [35mpublish[0m
+                 [1;35m▼[0m
+    [35m╭──────────────────────────╮[0m
+    [35m│[0m[1m           live           [0m[35m│[0m
+    [35m│[0m[2m  published at most once  [0m[35m│[0m
+    [35m│[0m[2m  newest never expires    [0m[35m│[0m
+    [35m╰──────┬────────────┬──────╯[0m
+     scrap [2m│[0m            [2m│[0m expire
+           [2m▼[0m            [2m▼[0m
+[2m╭─────────────────╮╭─────────────────╮[0m
+[2m│[0m[1m    scrapped     [0m[2m││[0m[1m     expired     [0m[2m│[0m
+[2m│[0m[2m    terminal     [0m[2m││[0m[2m    terminal     [0m[2m│[0m
+[2m│[0m[2m withdrawn build [0m[2m││[0m[2m past retention  [0m[2m│[0m
+[2m│[0m[2m deleted+purged  [0m[2m││[0m[2m deleted+purged  [0m[2m│[0m
+[2m╰─────────────────╯╰─────────────────╯[0m

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 390" width="680" height="390" role="img" aria-labelledby="engram-upd-title">
+<title id="engram-upd-title">Client update sequence: read unsigned head, fetch manifest and manifest.sig, verify pinned signature and strictly increasing seq locally, then download and hash-check the artifact.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.accent { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.note-box { fill: #f6f7f9; stroke: #16161d; stroke-opacity: .24; }
+.gate-box { fill: #5b4bd6; fill-opacity: .05; stroke: #5b4bd6; stroke-opacity: .65; }
+.lifeline { fill: none; stroke: #16161d; stroke-opacity: .28; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .72; }
+.arrow-head { fill: #16161d; fill-opacity: .78; }
+.accent-arrow { fill: none; stroke: #5b4bd6; }
+.accent-head { fill: #5b4bd6; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .note-box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .26; }
+  .gate-box { fill: #9d90ff; fill-opacity: .07; stroke: #9d90ff; stroke-opacity: .65; }
+  .lifeline { stroke: #d7d7e0; stroke-opacity: .28; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .75; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .8; }
+  .accent-arrow { stroke: #9d90ff; }
+  .accent-head { fill: #9d90ff; }
+}
+</style>
+<defs>
+<marker id="up-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="up-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<line x1="165" y1="50" x2="165" y2="378" class="lifeline" stroke-width="1.25" stroke-dasharray="4 4"/>
+<line x1="525" y1="50" x2="525" y2="378" class="lifeline" stroke-width="1.25" stroke-dasharray="4 4"/>
+<rect x="65" y="12" width="200" height="38" rx="7" class="box" stroke-width="1.5"/>
+<rect x="440" y="12" width="170" height="38" rx="7" class="box" stroke-width="1.5"/>
+<g text-anchor="middle" font-size="13.5" font-weight="600" class="fg">
+<text x="165" y="36">Client (pinned keys)</text>
+<text x="525" y="36">CDN / storage</text>
+</g>
+<!-- 1. GET head -->
+<line x1="165" y1="78" x2="521" y2="78" class="arrow" stroke-width="1.6" marker-end="url(#up-head)"/>
+<text x="345" y="71" text-anchor="middle" font-size="12" class="fg">1. GET head (optional If-None-Match)</text>
+<line x1="525" y1="108" x2="169" y2="108" class="arrow" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#up-head)"/>
+<text x="345" y="101" text-anchor="middle" font-size="11.5" class="muted">newest live commit (unsigned)</text>
+<!-- 2. GET manifest + sig -->
+<line x1="165" y1="142" x2="521" y2="142" class="arrow" stroke-width="1.6" marker-end="url(#up-head)"/>
+<text x="345" y="135" text-anchor="middle" font-size="12" class="fg">2. GET builds/&lt;commit&gt;/manifest and manifest.sig</text>
+<line x1="525" y1="172" x2="169" y2="172" class="accent-arrow" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#up-acc)"/>
+<text x="345" y="165" text-anchor="middle" font-size="11.5" class="accent">manifest + OpenSSH Ed25519 signature</text>
+<!-- 3. Local verification gate -->
+<rect x="20" y="186" width="320" height="68" rx="7" class="gate-box" stroke-width="1.6"/>
+<text x="180" y="205" text-anchor="middle" font-size="12" font-weight="600" class="accent">3. Verify locally (fail closed if any check fails)</text>
+<text x="180" y="223" text-anchor="middle" font-size="11" class="fg">• signature valid under pinned Ed25519 key</text>
+<text x="180" y="241" text-anchor="middle" font-size="11" class="fg">• project, channel, commit match; signed seq &gt; accepted</text>
+<!-- 4. GET artifact -->
+<line x1="165" y1="286" x2="521" y2="286" class="arrow" stroke-width="1.6" marker-end="url(#up-head)"/>
+<text x="345" y="279" text-anchor="middle" font-size="12" class="fg">4. GET builds/&lt;commit&gt;/&lt;os/arch artifact&gt;</text>
+<line x1="525" y1="316" x2="169" y2="316" class="arrow" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#up-head)"/>
+<text x="345" y="309" text-anchor="middle" font-size="11.5" class="muted">artifact bytes</text>
+<!-- 5. Check hash + install -->
+<rect x="30" y="330" width="290" height="36" rx="6" class="note-box" stroke-width="1.2"/>
+<text x="175" y="352" text-anchor="middle" font-size="11.5" class="fg">5. Verify size + SHA-256, install, record seq</text>
+</svg>

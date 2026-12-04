@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 450" width="740" height="450" role="img" aria-labelledby="engram-pub-title">
+<title id="engram-pub-title">Publish sequence: upload immutable artifacts, sign manifest via KMS or key file, conditionally update journal with If-Match, update head and latest/, then delete expired builds and purge CDN.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.accent { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.note-box { fill: #f6f7f9; stroke: #16161d; stroke-opacity: .24; }
+.lifeline { fill: none; stroke: #16161d; stroke-opacity: .28; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .72; }
+.arrow-head { fill: #16161d; fill-opacity: .78; }
+.accent-arrow { fill: none; stroke: #5b4bd6; }
+.accent-head { fill: #5b4bd6; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .note-box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .26; }
+  .lifeline { stroke: #d7d7e0; stroke-opacity: .28; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .75; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .8; }
+  .accent-arrow { stroke: #9d90ff; }
+  .accent-head { fill: #9d90ff; }
+}
+</style>
+<defs>
+<marker id="pb-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="pb-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<!-- Lifelines -->
+<line x1="120" y1="50" x2="120" y2="438" class="lifeline" stroke-width="1.25" stroke-dasharray="4 4"/>
+<line x1="390" y1="50" x2="390" y2="438" class="lifeline" stroke-width="1.25" stroke-dasharray="4 4"/>
+<line x1="630" y1="50" x2="630" y2="438" class="lifeline" stroke-width="1.25" stroke-dasharray="4 4"/>
+<!-- Participants -->
+<rect x="35" y="12" width="170" height="38" rx="7" class="box" stroke-width="1.5"/>
+<rect x="310" y="12" width="160" height="38" rx="7" class="box" stroke-width="1.5"/>
+<rect x="540" y="12" width="180" height="38" rx="7" class="box" stroke-width="1.5"/>
+<g text-anchor="middle" font-size="13.5" font-weight="600" class="fg">
+<text x="120" y="36">engram publish</text>
+<text x="390" y="36">S3 bucket</text>
+<text x="630" y="36">KMS / key file</text>
+</g>
+<!-- 1. GET journal -->
+<line x1="120" y1="78" x2="386" y2="78" class="arrow" stroke-width="1.6" marker-end="url(#pb-head)"/>
+<text x="255" y="71" text-anchor="middle" font-size="12" class="fg">1. GET journal</text>
+<!-- 2. journal + ETag -->
+<line x1="390" y1="108" x2="124" y2="108" class="arrow" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#pb-head)"/>
+<text x="255" y="101" text-anchor="middle" font-size="11.5" class="muted">journal + ETag (next seq = last + 1)</text>
+<!-- 3. PUT artifacts -->
+<line x1="120" y1="142" x2="386" y2="142" class="arrow" stroke-width="1.6" marker-end="url(#pb-head)"/>
+<text x="255" y="135" text-anchor="middle" font-size="12" class="fg">2. PUT builds/&lt;commit&gt;/&lt;artifacts&gt;</text>
+<!-- 4. Sign manifest -->
+<line x1="120" y1="178" x2="626" y2="178" class="accent-arrow" stroke-width="2" marker-end="url(#pb-acc)"/>
+<text x="510" y="171" text-anchor="middle" font-size="12" font-weight="600" class="accent">3. Sign(manifest)</text>
+<!-- 5. Signature return -->
+<line x1="630" y1="208" x2="124" y2="208" class="accent-arrow" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#pb-acc)"/>
+<text x="510" y="201" text-anchor="middle" font-size="11.5" class="accent">manifest.sig (key stays in KMS)</text>
+<!-- 6. PUT manifest + sig -->
+<line x1="120" y1="244" x2="386" y2="244" class="arrow" stroke-width="1.6" marker-end="url(#pb-head)"/>
+<text x="255" y="237" text-anchor="middle" font-size="12" class="fg">4. PUT manifest, manifest.sig (immutable)</text>
+<!-- 7. Conditional PUT journal -->
+<line x1="120" y1="286" x2="386" y2="286" class="accent-arrow" stroke-width="2" marker-end="url(#pb-acc)"/>
+<text x="255" y="279" text-anchor="middle" font-size="12" font-weight="600" class="accent">5. PUT journal (If-Match: ETag)</text>
+<!-- Conflict note -->
+<rect x="136" y="298" width="240" height="28" rx="5" class="note-box" stroke-width="1"/>
+<text x="256" y="316" text-anchor="middle" font-size="11" class="muted">412 Precondition Failed: retry from step 1</text>
+<!-- 8. PUT head + latest/ -->
+<line x1="120" y1="358" x2="386" y2="358" class="arrow" stroke-width="1.6" marker-end="url(#pb-head)"/>
+<text x="255" y="351" text-anchor="middle" font-size="12" class="fg">6. PUT head, mirror + purge latest/</text>
+<!-- 9. DELETE expired + purge -->
+<line x1="120" y1="398" x2="386" y2="398" class="arrow" stroke-width="1.6" marker-end="url(#pb-head)"/>
+<text x="255" y="391" text-anchor="middle" font-size="12" class="fg">7. DELETE expired builds + purge CDN</text>
+<rect x="64" y="410" width="380" height="24" rx="5" class="note-box" stroke-width="1"/>
+<text x="254" y="426" text-anchor="middle" font-size="11" class="muted">All immutable files exist before journal or head references them</text>
+</svg>

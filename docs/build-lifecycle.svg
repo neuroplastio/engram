@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 198" width="740" height="198" role="img" aria-labelledby="engram-life-title">
+<title id="engram-life-title">Build lifecycle: publish enters live (published at most once; newest never expires), and scrap or expire transition terminally with files deleted and purged.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.accent { fill: #5b4bd6; }
+.accent-stroke { fill: #5b4bd6; fill-opacity: .05; stroke: #5b4bd6; }
+.accent-head { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .68; }
+.arrow-head { fill: #16161d; fill-opacity: .75; }
+.accent-arrow { fill: none; stroke: #5b4bd6; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .accent-stroke { fill: #9d90ff; fill-opacity: .06; stroke: #9d90ff; }
+  .accent-head { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .7; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .78; }
+  .accent-arrow { stroke: #9d90ff; }
+}
+</style>
+<defs>
+<marker id="bl-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="bl-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<!-- Start dot -->
+<circle cx="24" cy="98" r="7" class="accent"/>
+<line x1="31" y1="98" x2="112" y2="98" class="accent-arrow" stroke-width="2" marker-end="url(#bl-acc)"/>
+<text x="72" y="88" text-anchor="middle" font-size="12" font-weight="600" class="accent">publish</text>
+<!-- Live box -->
+<rect x="116" y="54" width="230" height="88" rx="9" class="accent-stroke" stroke-width="2"/>
+<text x="231" y="82" text-anchor="middle" font-size="15" font-weight="600" class="fg">live</text>
+<text x="231" y="104" text-anchor="middle" font-size="11.5" class="muted">commit published at most once</text>
+<text x="231" y="122" text-anchor="middle" font-size="11.5" class="muted">newest live build never expires</text>
+<!-- Transitions to scrapped & expired -->
+<path d="M346 80 H402 V48 H464" class="arrow" stroke-width="1.6" marker-end="url(#bl-head)"/>
+<text x="434" y="40" text-anchor="middle" font-size="12" font-weight="600" class="fg">scrap</text>
+<path d="M346 116 H402 V148 H464" class="arrow" stroke-width="1.6" marker-end="url(#bl-head)"/>
+<text x="434" y="140" text-anchor="middle" font-size="12" font-weight="600" class="fg">expire</text>
+<!-- Scrapped box -->
+<rect x="468" y="12" width="260" height="72" rx="8" class="box" stroke-width="1.5"/>
+<text x="598" y="37" text-anchor="middle" font-size="14" font-weight="600" class="fg">scrapped (terminal)</text>
+<text x="598" y="56" text-anchor="middle" font-size="11.5" class="muted">withdrawn (broken / security / mistake)</text>
+<text x="598" y="72" text-anchor="middle" font-size="11.5" class="muted">files deleted and purged; hosts should update</text>
+<!-- Expired box -->
+<rect x="468" y="112" width="260" height="72" rx="8" class="box" stroke-width="1.5"/>
+<text x="598" y="137" text-anchor="middle" font-size="14" font-weight="600" class="fg">expired (terminal)</text>
+<text x="598" y="156" text-anchor="middle" font-size="11.5" class="muted">superseded longer than retention</text>
+<text x="598" y="172" text-anchor="middle" font-size="11.5" class="muted">files deleted and purged; build was valid</text>
+</svg>

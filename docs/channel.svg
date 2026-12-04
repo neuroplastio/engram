@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 250" width="830" height="250" role="img" aria-labelledby="engram-ch-title">
+<title id="engram-ch-title">Channel storage separates unsigned mutable files (head, journal, latest/) from immutable commit directories verified by the client's pinned Ed25519 key.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.note { fill: #5e6373; }
+.accent { fill: #5b4bd6; }
+.accent-stroke { fill: none; stroke: #5b4bd6; }
+.accent-glow { fill: none; stroke: #5b4bd6; stroke-opacity: .16; }
+.accent-head { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.zone { fill: #16161d; fill-opacity: .02; stroke: #16161d; stroke-opacity: .32; }
+.trust-zone { fill: #5b4bd6; fill-opacity: .04; stroke: #5b4bd6; stroke-opacity: .55; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .62; }
+.arrow-head { fill: #16161d; fill-opacity: .7; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .note { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .accent-stroke { stroke: #9d90ff; }
+  .accent-glow { stroke: #9d90ff; stroke-opacity: .18; }
+  .accent-head { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .zone { fill: #d7d7e0; fill-opacity: .025; stroke: #d7d7e0; stroke-opacity: .35; }
+  .trust-zone { fill: #9d90ff; fill-opacity: .05; stroke: #9d90ff; stroke-opacity: .6; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .65; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .75; }
+}
+</style>
+<defs>
+<marker id="ch-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="ch-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<!-- Untrusted channel storage / CDN zone -->
+<rect x="8" y="10" width="538" height="230" rx="10" class="zone" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="22" y="29" font-size="11.5" class="note">untrusted storage / CDN (&lt;base&gt;/&lt;project&gt;/&lt;channel&gt;/)</text>
+<!-- Moving unsigned files -->
+<rect x="24" y="44" width="212" height="178" rx="8" class="box" stroke-width="1.3"/>
+<text x="130" y="65" text-anchor="middle" font-size="12" font-weight="600" class="fg">mutable · unsigned · 60 s</text>
+<rect x="38" y="78" width="184" height="36" rx="6" class="box" stroke-width="1"/>
+<text x="130" y="95" text-anchor="middle" font-size="13" font-weight="600" class="fg">head</text>
+<text x="130" y="109" text-anchor="middle" font-size="11" class="muted">newest live commit</text>
+<rect x="38" y="124" width="184" height="38" rx="6" class="box" stroke-width="1"/>
+<text x="130" y="141" text-anchor="middle" font-size="13" font-weight="600" class="fg">journal</text>
+<text x="130" y="155" text-anchor="middle" font-size="11" class="muted">publish · scrap · expire</text>
+<rect x="38" y="172" width="184" height="36" rx="6" class="box" stroke-width="1"/>
+<text x="130" y="189" text-anchor="middle" font-size="13" font-weight="600" class="fg">latest/</text>
+<text x="130" y="203" text-anchor="middle" font-size="11" class="muted">mirror for curl URLs</text>
+<!-- Immutable commit directory -->
+<rect x="284" y="44" width="246" height="178" rx="8" class="box" stroke-width="1.5"/>
+<text x="407" y="65" text-anchor="middle" font-size="12" font-weight="600" class="fg">builds/&lt;commit&gt;/ · immutable</text>
+<rect x="300" y="78" width="214" height="44" rx="6" class="accent-stroke" stroke-width="1.8"/>
+<text x="407" y="97" text-anchor="middle" font-size="13" font-weight="600" class="fg">manifest</text>
+<text x="407" y="113" text-anchor="middle" font-size="11" class="muted">project · channel · seq · sha256s</text>
+<rect x="300" y="132" width="214" height="34" rx="6" class="accent-stroke" stroke-width="1.5"/>
+<text x="407" y="153" text-anchor="middle" font-size="12.5" font-weight="600" class="accent">manifest.sig (OpenSSH)</text>
+<rect x="300" y="176" width="214" height="34" rx="6" class="box" stroke-width="1"/>
+<text x="407" y="197" text-anchor="middle" font-size="12.5" class="fg">artifact files (.tar.gz / bin)</text>
+<!-- Internal advisory arrows -->
+<line x1="222" y1="96" x2="296" y2="96" class="arrow" stroke-width="1.4" marker-end="url(#ch-head)"/>
+<text x="259" y="88" text-anchor="middle" font-size="10.5" class="muted">commit</text>
+<line x1="222" y1="143" x2="280" y2="143" class="arrow" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#ch-head)"/>
+<line x1="284" y1="190" x2="226" y2="190" class="arrow" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#ch-head)"/>
+<text x="259" y="183" text-anchor="middle" font-size="10.5" class="muted">copy</text>
+<!-- Trusted Client zone -->
+<rect x="616" y="44" width="206" height="178" rx="10" class="trust-zone" stroke-width="2"/>
+<text x="719" y="68" text-anchor="middle" font-size="14" font-weight="600" class="fg">Client</text>
+<text x="719" y="85" text-anchor="middle" font-size="11.5" class="muted">pinned Ed25519 key</text>
+<rect x="632" y="102" width="174" height="44" rx="6" class="accent-stroke" stroke-width="1.5"/>
+<text x="719" y="121" text-anchor="middle" font-size="12" font-weight="600" class="accent">1. verify manifest.sig</text>
+<text x="719" y="137" text-anchor="middle" font-size="11" class="muted">project, channel, seq &gt; last</text>
+<rect x="632" y="158" width="174" height="48" rx="6" class="box" stroke-width="1.2"/>
+<text x="719" y="177" text-anchor="middle" font-size="12" font-weight="600" class="fg">2. verify artifacts</text>
+<text x="719" y="193" text-anchor="middle" font-size="11" class="muted">exact size + SHA-256</text>
+<!-- Trust verification arrows across boundary -->
+<line x1="632" y1="124" x2="518" y2="149" class="accent-glow" stroke-width="8"/>
+<line x1="632" y1="124" x2="518" y2="149" class="accent-stroke" stroke-width="2.2" marker-end="url(#ch-acc)"/>
+<text x="580" y="114" text-anchor="middle" font-size="11" font-weight="600" class="accent">verifies</text>
+<line x1="632" y1="184" x2="518" y2="193" class="accent-stroke" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ch-acc)"/>
+<text x="580" y="206" text-anchor="middle" font-size="10.5" class="muted">sha256</text>
+</svg>

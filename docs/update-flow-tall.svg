@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 388" width="320" height="388" role="img" aria-labelledby="engram-updt-title">
+<title id="engram-updt-title">Client update sequence: read unsigned head, fetch manifest and manifest.sig, verify pinned signature and strictly increasing seq locally, then download and hash-check the artifact.</title>
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.fg { fill: #16161d; }
+.muted { fill: #525666; }
+.accent { fill: #5b4bd6; }
+.box { fill: #16161d; fill-opacity: .03; stroke: #16161d; stroke-opacity: .42; }
+.note-box { fill: #f6f7f9; stroke: #16161d; stroke-opacity: .24; }
+.gate-box { fill: #5b4bd6; fill-opacity: .05; stroke: #5b4bd6; stroke-opacity: .65; }
+.lifeline { fill: none; stroke: #16161d; stroke-opacity: .28; }
+.arrow { fill: none; stroke: #16161d; stroke-opacity: .72; }
+.arrow-head { fill: #16161d; fill-opacity: .78; }
+.accent-arrow { fill: none; stroke: #5b4bd6; }
+.accent-head { fill: #5b4bd6; }
+@media (prefers-color-scheme: dark) {
+  .fg { fill: #d7d7e0; }
+  .muted { fill: #8b90a0; }
+  .accent { fill: #9d90ff; }
+  .box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .45; }
+  .note-box { fill: #d7d7e0; fill-opacity: .04; stroke: #d7d7e0; stroke-opacity: .26; }
+  .gate-box { fill: #9d90ff; fill-opacity: .07; stroke: #9d90ff; stroke-opacity: .65; }
+  .lifeline { stroke: #d7d7e0; stroke-opacity: .28; }
+  .arrow { stroke: #d7d7e0; stroke-opacity: .75; }
+  .arrow-head { fill: #d7d7e0; fill-opacity: .8; }
+  .accent-arrow { stroke: #9d90ff; }
+  .accent-head { fill: #9d90ff; }
+}
+</style>
+<defs>
+<marker id="upt-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow-head"/></marker>
+<marker id="upt-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="accent-head"/></marker>
+</defs>
+<line x1="72" y1="44" x2="72" y2="376" class="lifeline" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="248" y1="44" x2="248" y2="376" class="lifeline" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="14" y="10" width="116" height="34" rx="6" class="box" stroke-width="1.4"/>
+<rect x="190" y="10" width="116" height="34" rx="6" class="box" stroke-width="1.4"/>
+<g text-anchor="middle" font-size="11.5" font-weight="600" class="fg">
+<text x="72" y="31">Client (pinned)</text>
+<text x="248" y="31">CDN / storage</text>
+</g>
+<line x1="72" y1="74" x2="244" y2="74" class="arrow" stroke-width="1.5" marker-end="url(#upt-head)"/>
+<text x="160" y="67" text-anchor="middle" font-size="11" class="fg">1. GET head</text>
+<line x1="248" y1="104" x2="76" y2="104" class="arrow" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#upt-head)"/>
+<text x="160" y="97" text-anchor="middle" font-size="10.5" class="muted">commit (unsigned)</text>
+<line x1="72" y1="140" x2="244" y2="140" class="arrow" stroke-width="1.5" marker-end="url(#upt-head)"/>
+<text x="160" y="133" text-anchor="middle" font-size="11" class="fg">2. GET manifest + .sig</text>
+<line x1="248" y1="168" x2="76" y2="168" class="accent-arrow" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#upt-acc)"/>
+<text x="160" y="161" text-anchor="middle" font-size="10.5" class="accent">signed manifest</text>
+<rect x="14" y="182" width="292" height="66" rx="6" class="gate-box" stroke-width="1.5"/>
+<text x="160" y="200" text-anchor="middle" font-size="11.5" font-weight="600" class="accent">3. Verify locally (fail closed)</text>
+<text x="160" y="218" text-anchor="middle" font-size="10.5" class="fg">Ed25519 sig under pinned key</text>
+<text x="160" y="236" text-anchor="middle" font-size="10.5" class="fg">project, channel, commit; seq &gt; last</text>
+<line x1="72" y1="282" x2="244" y2="282" class="arrow" stroke-width="1.5" marker-end="url(#upt-head)"/>
+<text x="160" y="275" text-anchor="middle" font-size="11" class="fg">4. GET os/arch artifact</text>
+<line x1="248" y1="310" x2="76" y2="310" class="arrow" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#upt-head)"/>
+<text x="160" y="303" text-anchor="middle" font-size="10.5" class="muted">artifact bytes</text>
+<rect x="14" y="324" width="292" height="36" rx="6" class="note-box" stroke-width="1.2"/>
+<text x="160" y="346" text-anchor="middle" font-size="11" class="fg">5. Check size + SHA-256, install, save seq</text>
+</svg>

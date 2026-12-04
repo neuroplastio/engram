@@ -1,0 +1,10 @@
+# engram's docs as its website shows them: README.md is the overview,
+# each page in docs/ declares its place in front matter, and the module
+# READMEs and specs sit beside their code.
+name: engram
+description: "Release management, update channels, and in-place software updates without losing PIDs or depending on GitHub."
+pages:
+  - enboot/README.md
+  - enlaunch/README.md
+  - SPEC.md
+  - enboot/PROTOCOL.md

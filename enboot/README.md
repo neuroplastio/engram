@@ -1,122 +1,70 @@
+---
+group: Guides
+order: 30
+nav: In-place updates (enboot)
+description: Replace a running Unix program's binary with execve while preserving PIDs, child processes, PTYs, and listening sockets
+path: enboot
+---
+
 # enboot
 
-Lets a program replace itself without losing what it is running.
+Replace a running Unix program's executable image with `execve` without closing open file descriptors or interrupting child processes.
+
+```sh
+go get neuroplast.io/engram/enboot
+```
+
+`neuroplast.io/engram/enboot` is a standalone Go module with zero external dependencies.
+
+## How it works
+
+When a program starts, `enboot.Wrap()` turns the first process into a minimal resident parent (`enboot`) and spawns a second copy of the same executable as the active process (the tenant) connected by one Unix socket pair. Because both halves are compiled into one executable, there is no separate supervisor binary to install or version-match.
+
+As the tenant opens PTY masters, listening sockets, or child socket pairs, it deposits duplicates with the resident. To update, the tenant writes the new binary beside the old one, stops reading from shared descriptors, and calls `Exec` (`execve`). The PID and child processes remain unchanged, and the new image retrieves duplicates of its descriptors from the resident. If the new image exits before calling `Ready`, the resident restarts the last binary that called `Ready` with all descriptors still open.
 
 ```go
 import "neuroplast.io/engram/enboot"
 
 func main() {
-	b := enboot.Wrap() // the first process becomes enboot and never returns
+	b := enboot.Wrap() // the first process becomes the resident and never returns
 	b.Hello()
 
-	b.Put("pty-3", fd)    // when a descriptor is created, not at update time
-	b.Ready(self)         // "I am up": this path is now the rollback target
+	b.Put("pty-3", fd) // deposit each descriptor when created, not at update time
+	b.Ready(self)      // mark this path as the rollback target
 
-	// … later, to update: write the new binary beside the old one, then
+	// Later, after writing the new binary beside the old one:
 	b.Exec(newPath, os.Args)
 }
 ```
 
-One process stays resident — the *enboot* — and holds duplicates of whatever
-descriptors the program deposits with it: pty masters, listening sockets,
-socket pairs to children. The program — the *tenant* — updates by replacing its
-own image with `execve`, which keeps its pid and its children, and asks for its
-descriptors back. If the new image dies before it says `ready`, enboot
-starts the last good one again, still holding everything.
+<!-- docs:figure text=../docs/enboot-lifecycle.ans text-narrow=../docs/enboot-lifecycle-tall.ans svg-narrow=../docs/enboot-lifecycle-tall.svg -->
+![enboot update sequence: deposit descriptors with resident, replace build 1 with build 2 via execve, retrieve duplicates, and either promote on ready or roll back on early exit.](../docs/enboot-lifecycle.svg)
 
-```mermaid
-sequenceDiagram
-    participant E as enboot (resident)
-    participant V1 as program, build 1
-    participant V2 as program, build 2
+For programs not written in Go, `cmd/enboot` provides the resident half as a standalone executable (`enboot <program> [args...]`). The tenant half implements the eight-verb lockstep protocol specified in [enboot protocol](PROTOCOL.md).
 
-    Note over E: the first process: Wrap() makes it enboot
-    E->>V1: start (one socket pair)
-    V1->>E: hello
-    V1->>E: put pty-3, put listener … (as each is created)
-    V1->>E: ready /path/to/build-1
-    Note over V1: a new build arrives,<br/>written beside the old one
-    V1->>V2: execve — same pid, same children
-    V2->>E: hello
-    V2->>E: get pty-3, get listener …
-    E-->>V2: duplicates — enboot keeps its own
-    alt build 2 comes up
-        V2->>E: ready /path/to/build-2
-    else build 2 dies before saying ready
-        Note over E: wait() sees it go without a ready
-        E->>V1: start /path/to/build-1 again (rolled back)
-        V1->>E: hello, get … — everything is still held
-    end
-```
+## Minimal resident design
 
-**A program embeds both halves.** `Wrap` makes the first process the
-enboot of a second copy of the same executable, so there is no other binary to ship,
-install or keep in step. The resident process keeps running the code it was
-started with, however many times the tenant replaces itself.
+A program can only update itself freely if the resident underneath it rarely needs restarting. The resident therefore performs no downloads, no signature verification, and no version selection: it receives paths from the tenant and keeps open descriptor duplicates without reading or writing their bytes. It runs the original code it started with across any number of tenant updates.
 
-It is its own module, with no dependencies, so that embedding it costs a
-program nothing else:
+Each engram manifest records `min_enboot`, the lowest protocol version that build requires. `Hello()` returns the protocol version supported by the running resident; only an update that raises `min_enboot` above that number requires restarting the whole process tree.
 
-```
-go get neuroplast.io/engram/enboot
-```
+## Tenant requirements
 
-[`PROTOCOL.md`](PROTOCOL.md) is the whole protocol: eight verbs over one socket
-pair, in a page. For a program that is not written in Go,
-`cmd/enboot` is the resident half as a command —
-`enboot <program> [args...]` — and the tenant's half is that page.
+| Requirement | Reason |
+| --- | --- |
+| Call `Put` when each descriptor is created | Ensures crash recovery has the same descriptor set as planned updates |
+| Call `Hello` first, `Ready` only after startup succeeds | `Hello` clears the ready flag; `Ready` sets the rollback target path |
+| Keep the previous binary on disk during update | Rollback restarts the last path passed to `Ready`; overwriting it removes the fallback |
+| Stop reading from deposited descriptors before `Exec` | Kernel buffers persist across `execve`; concurrent readers in the old image can consume bytes meant for the new image |
 
-## What the resident half must stay
-
-It is meant to change almost never: a program can only update itself freely if
-the thing underneath it does not need updating too. So it has **no download, no
-verification and no version policy** — it is handed a path, it does not choose
-one. Following a release channel and verifying a build is the tenant's job,
-with the engram library. `PROTOCOL.md` ends with the complete list of reasons
-the resident half could ever need to change; a change that is not on that list
-belongs in the tenant.
-
-A release's manifest carries `min_enboot`: the lowest protocol version a
-build can be handed to. `Hello` returns the version the resident process
-speaks. When a build needs a newer one, that update — and only that one — needs
-the whole program restarted.
-
-## What a tenant must do
-
-- **Deposit early.** `Put` a descriptor when it is created. A tenant that
-  crashes has then lost nothing either.
-- **`Hello` first, `Ready` when it is true.** `Ready` is what a rollback
-  returns to; say it only once the image has everything it needs.
-- **Keep the old binary.** A rollback starts the last path that said `Ready`.
-  If an update overwrote that file, there is nothing to go back to.
-- **Stop reading before `Exec`.** Descriptors cross the gap with their kernel
-  buffers intact; a reader that is still running in the old image can take
-  bytes the new one never sees.
-
-Children never see the connection: `Dial` marks the descriptor close-on-exec
-and removes its variables from the environment, and `Exec` puts them back for
-that one exec.
+Child processes never inherit the control socket: `Dial()` sets close-on-exec on the socket and unsets `ENBOOT_FD` and `ENBOOT_ROLLBACK` from the environment. `Exec()` temporarily restores inheritance and `ENBOOT_FD` for the single `execve` transition. Check `b.RolledBack()` on startup to detect whether the resident restarted the previous build after a failed update.
 
 ## Platform notes
 
-- **macOS:** write a new binary beside the old one and rename; overwriting a
-  signed binary in place gets the next launch killed.
-- **macOS:** a child that exits with unread output waits for it to drain for as
-  long as *any* copy of its pty master is open — including enboot's. It
-  cannot happen while a tenant is reading, and enboot exits when its
-  tenant does, so it must not be given a reason to outlive one.
-- **Linux:** enboot is a sub-reaper; children orphaned by a tenant that
-  exits rather than `execve`s become its children, and `Reaped` reports them.
+- macOS: Write new binaries to a temporary path beside the old binary and rename into place; overwriting a code-signed binary in place causes the kernel to kill the next launch.
+- macOS: An exiting child process with unread PTY output blocks until the output drains as long as any copy of its PTY master remains open, including the resident's copy. The resident exits whenever the tenant exits normally so it never outlives its tenant.
+- Linux: The resident registers as a child sub-reaper (`PR_SET_CHILD_SUBREAPER`), reaping processes orphaned by a tenant exit and returning their wait statuses through `Reaped()`.
 
-## What was measured
+## Measured overhead
 
-The mechanism was measured on Linux and macOS before it was written down: no
-measurable cost for a process that only *holds* a duplicate descriptor
-(proxying the bytes through it, by contrast, costs a fifth of the throughput),
-nothing lost across the gap when the old image stops reading first, and a
-rollback in milliseconds with the children alive. Listening sockets and socket
-pairs cross the same way ptys do; a client that connects during the gap waits
-in the backlog and is answered by the new image.
-
-Nothing in it knows what the program is. The protocol's vocabulary is *enboot,
-tenant, name, descriptor, path, pid, status*, and no other noun.
+Benchmarks on Linux and macOS show no measurable throughput cost for keeping duplicate descriptors open in the resident (proxying bytes through a supervisor process reduces throughput by roughly 20%). No bytes are lost across `execve` once the old image stops reading, connections arriving during the swap wait in the kernel listen backlog until the new image accepts them, and rollback completes in milliseconds with child processes still running.
