@@ -129,6 +129,15 @@ func (c *Client) Hello() (int, error) {
 	return strconv.Atoi(arg)
 }
 
+// ExecResident asks the enboot to replace its own image with the one at
+// path, keeping its pid, this tenant, what it holds and this connection
+// (protocol version 2; an older enboot answers no verb). The next request is
+// answered by the new image.
+func (c *Client) ExecResident(path string) error {
+	_, _, err := c.call("exec "+path, -1)
+	return err
+}
+
 // Put deposits a duplicate of fd under name, replacing any previous holder.
 func (c *Client) Put(name string, fd int) error { _, _, err := c.call("put "+name, fd); return err }
 

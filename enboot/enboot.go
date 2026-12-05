@@ -47,8 +47,8 @@ import (
 
 // Protocol is the highest PROTOCOL.md version this package speaks. A release's
 // min_enboot is compared against the version the resident process answers
-// hello with.
-const Protocol = 1
+// hello with. Version 2 adds exec.
+const Protocol = 2
 
 // The environment a tenant is started with. A tenant reads and removes them
 // (see Dial), so that the programs it runs do not mistake themselves for one.
@@ -56,6 +56,9 @@ const (
 	envFD       = "ENBOOT_FD"
 	envRollback = "ENBOOT_ROLLBACK"
 	envLog      = "ENBOOT_LOG"
+	// envResident carries the resident's state across its own exec (version
+	// 2's exec): read and removed by the image it starts.
+	envResident = "ENBOOT_RESIDENT"
 )
 
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -97,9 +100,20 @@ func Run(program string, args []string) {
 		fmt.Fprintln(os.Stderr, "enboot:", err)
 		os.Exit(127)
 	}
-	logf("start subreaper=%v", becomeSubreaper())
 	r := &resident{args: args, held: map[string]int{}}
-	r.start(path, false)
+	if state, ok := os.LookupEnv(envResident); ok {
+		os.Unsetenv(envResident)
+		sock, err := r.restore(state)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "enboot: restoring after exec:", err)
+			os.Exit(127)
+		}
+		logf("exec'd as %s subreaper=%v tenant=%d holding %d descriptors", path, becomeSubreaper(), r.tenant, len(r.held))
+		go r.serve(sock)
+	} else {
+		logf("start subreaper=%v", becomeSubreaper())
+		r.start(path, false)
+	}
 	for {
 		var ws syscall.WaitStatus
 		pid, err := syscall.Wait4(-1, &ws, 0, nil)
@@ -198,7 +212,110 @@ func (r *resident) serve(sock int) {
 		if err := send(sock, reply, rfd); err != nil {
 			return
 		}
+		if verb == "exec" && reply == "ok" {
+			r.exec(sock, arg)
+		}
 	}
+}
+
+// exec replaces the resident's image with the one at path, as version 2's
+// exec asks, after its reply is sent. The pid, and with it the tenant as its
+// child, the descriptors it holds and sock stay; envResident tells the new
+// image what they are. It returns only on failure, with everything as it was.
+// No fork may run while the held descriptors are inheritable.
+func (r *resident) exec(sock int, path string) {
+	syscall.ForkLock.Lock()
+	defer syscall.ForkLock.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	fds := []int{sock}
+	for _, fd := range r.held {
+		fds = append(fds, fd)
+	}
+	for _, fd := range fds {
+		if _, err := fcntl(fd, syscall.F_SETFD, 0); err != nil {
+			logf("exec %s: %v", path, err)
+			for _, fd := range fds {
+				syscall.CloseOnExec(fd)
+			}
+			return
+		}
+	}
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, envResident+"=") {
+			env = append(env, kv)
+		}
+	}
+	env = append(env, envResident+"="+r.state(sock))
+	logf("exec %s holding %d descriptors", path, len(r.held))
+	err := syscall.Exec(path, append([]string{path}, r.args...), env)
+	for _, fd := range fds {
+		syscall.CloseOnExec(fd)
+	}
+	logf("exec %s: %v", path, err)
+}
+
+// state is what the resident is, one fact a line, for the image exec
+// starts: restore reads it.
+func (r *resident) state(sock int) string {
+	lines := []string{
+		"sock " + strconv.Itoa(sock),
+		"tenant " + strconv.Itoa(r.tenant),
+		"ready " + strconv.FormatBool(r.ready),
+		"rolledback " + strconv.FormatBool(r.rolledBack),
+		"rollback " + strconv.Quote(r.rollback),
+		"next " + strconv.Quote(r.next),
+	}
+	for name, fd := range r.held {
+		lines = append(lines, "held "+name+" "+strconv.Itoa(fd))
+	}
+	for _, p := range r.reaped {
+		lines = append(lines, "reaped "+p)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// restore takes state, as the image before this one wrote it, and returns
+// the tenant's socket, marked close-on-exec again like every held
+// descriptor.
+func (r *resident) restore(state string) (int, error) {
+	sock := -1
+	for _, line := range strings.Split(state, "\n") {
+		key, val, _ := strings.Cut(line, " ")
+		var err error
+		switch key {
+		case "sock":
+			sock, err = strconv.Atoi(val)
+		case "tenant":
+			r.tenant, err = strconv.Atoi(val)
+		case "ready":
+			r.ready, err = strconv.ParseBool(val)
+		case "rolledback":
+			r.rolledBack, err = strconv.ParseBool(val)
+		case "rollback":
+			r.rollback, err = strconv.Unquote(val)
+		case "next":
+			r.next, err = strconv.Unquote(val)
+		case "held":
+			name, fd, _ := strings.Cut(val, " ")
+			var n int
+			if n, err = strconv.Atoi(fd); err == nil && nameRE.MatchString(name) {
+				r.held[name] = n
+				syscall.CloseOnExec(n)
+			}
+		case "reaped":
+			r.reaped = append(r.reaped, val)
+		}
+		if err != nil {
+			return -1, fmt.Errorf("%q: %w", line, err)
+		}
+	}
+	if sock < 0 || r.tenant <= 0 {
+		return -1, fmt.Errorf("no tenant or socket in %q", state)
+	}
+	syscall.CloseOnExec(sock)
+	return sock, nil
 }
 
 func (r *resident) handle(verb, arg string, fd int) (string, int) {
@@ -258,6 +375,12 @@ func (r *resident) handle(verb, arg string, fd int) (string, int) {
 		out := strings.TrimSpace("ok " + strings.Join(r.reaped, " "))
 		r.reaped = nil
 		return out, -1
+	case "exec":
+		// serve execs after the reply is sent.
+		if !filepath.IsAbs(arg) {
+			return "no usage", -1
+		}
+		return "ok", -1
 	}
 	return "no verb", -1
 }

@@ -2,11 +2,11 @@
 group: Reference
 order: 20
 nav: enboot protocol
-description: Normative version 1 wire protocol between the resident enboot parent process and its tenant process over an AF_UNIX socket pair
+description: Normative version 2 wire protocol between the resident enboot parent process and its tenant process over an AF_UNIX socket pair
 path: enboot-protocol
 ---
 
-# enboot protocol (version 1)
+# enboot protocol (version 2)
 
 `enboot` is a minimal resident parent process that keeps open file descriptors alive while a tenant child process replaces its own executable image via `execve`. `enboot` inspects nothing inside the descriptors it retains.
 
@@ -40,6 +40,7 @@ Immediately on startup, a tenant must mark its inherited socket close-on-exec an
 | `drop <name>` | none | `ok` or `no absent` | Closes and removes the resident's copy for `<name>` |
 | `ready <path>` | none | `ok` | Marks the running image healthy and sets `<path>` as the rollback target (clearing any active rollback flag) |
 | `next <path>` | none | `ok` | One-shot directive: when the tenant exits, start `<path>` instead of exiting |
+| `exec <path>` | none | `ok` or `no usage` | Version 2. Replaces `enboot`'s own image with the absolute `<path>` after the reply (see below) |
 | `reaped` | none | `ok [pid:status ...]` | Returns and drains `pid:waitstatus` pairs for orphaned descendants reaped by `enboot` (decimal raw `wait(2)` status); always empty `ok` on platforms without sub-reaping |
 
 Any unexpected file descriptor attached to a verb other than `put` is closed immediately by the resident.
@@ -56,6 +57,12 @@ Every process started by `enboot` receives the tenant's original argument list (
 
 A tenant may replace its own image directly via `execve(2)`, preserving its PID and child processes. The new image's `hello` clears the ready state, so rule 2 triggers rollback automatically if the new image crashes before sending `ready`.
 
+## Replacing the resident (version 2)
+
+After replying `ok` to `exec <path>`, `enboot` replaces its own image via `execve(2)` with `<path>`, its original argument list and its environment, plus `ENBOOT_RESIDENT`: the state the new image needs, one `key value` line each (the socket pair's end, the tenant's pid, the ready and rolled-back flags, the rollback and `next` paths, each retained `name` and descriptor, and the queued `reaped` entries). Its PID stays, so the tenant stays its child; the retained descriptors and the socket pair cross the exec and are close-on-exec again in the new image, which removes `ENBOOT_RESIDENT`, restores the state and goes on answering on the same socket. The tenant's next request is answered by the new image. The new image must be a program that embeds `enboot` at version 2 or later. If the `execve` fails, `enboot` goes on as it was. A version 1 resident replies `no verb`; a tenant sends `exec` only after `hello` returned 2 or more.
+
+On Linux the tenant's parent-death signal, if it set one, follows the resident's thread that started it, which an `execve` from another thread ends: a tenant clears it before `exec` and sets it again after its next reply.
+
 ## Orphan sub-reaping
 
 On platforms that support sub-reaping (Linux `PR_SET_CHILD_SUBREAPER`), `enboot` registers as a sub-reaper at startup. Descendants orphaned by a tenant exit are reparented to `enboot`, which reaps them in its `wait` loop and queues their `pid:status` entries for the next `reaped` request. On platforms without sub-reaping, orphans reparent to system init and `reaped` always returns `ok`.
@@ -63,7 +70,7 @@ On platforms that support sub-reaping (Linux `PR_SET_CHILD_SUBREAPER`), `enboot`
 ## Deliberate omissions
 
 - No data path: `enboot` never reads from or writes to retained descriptors.
-- No auxiliary process spawning: `enboot` starts only the tenant process.
+- No auxiliary process spawning: `enboot` starts only the tenant process, and replaces only its own image.
 - No disk state: checkpoints belong to the tenant (a tenant that wants `enboot` to retain a checkpoint deposits an open descriptor to an unlinked file).
 - No download, signature verification, or version policy: paths are supplied by the tenant.
 - No server-initiated messages: `enboot` only replies to tenant requests.
